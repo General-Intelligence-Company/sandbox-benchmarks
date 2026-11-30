@@ -157,6 +157,22 @@ def test_dispatch_journal_recovers_ownership_and_preserves_newer_checkpoint(tmp_
         "result": {"kind": "disk", "id": "saved-disk"},
     }
     e.save_update("operation", snapshot["operation_id"], snapshot)
+    stop_snapshot = {"id": "stopped-disk", "kind": "disk", "source_id": "owned-vm"}
+    for operation_id, result in (
+        ("pause-1", None),
+        ("pause-2", {"session_id": "session-1", "snapshot": stop_snapshot}),
+    ):
+        e.save_update(
+            "operation",
+            operation_id,
+            {
+                "operation_id": operation_id,
+                "kind": "pause",
+                "status": "returned",
+                "id": "owned-vm",
+                "result": result,
+            },
+        )
     assert (e.path / "run.json").read_bytes() == checkpoint
     e.lock.close()
 
@@ -164,7 +180,8 @@ def test_dispatch_journal_recovers_ownership_and_preserves_newer_checkpoint(tmp_
     assert recovered.state["owned"]["owned-vm"]["deleted"] is False
     assert recovered.state["trials"] == [trial]
     assert recovered.state["snapshots"] == [
-        {"kind": "disk", "id": "saved-disk", "source_id": "owned-vm"}
+        {"kind": "disk", "id": "saved-disk", "source_id": "owned-vm"},
+        stop_snapshot,
     ]
     recovered.state["trials"][0]["activity"] = {"passed": True}
     recovered.state["owned"]["owned-vm"]["deleted"] = True

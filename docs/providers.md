@@ -10,6 +10,7 @@ The portable runner uses the integrations below. See the [prepared-image N=5 val
 | Blaxel | `blaxel` | `BL_API_KEY`, `BL_WORKSPACE` | Fresh, memory fork |
 | Beam VMs | `beam` | `BEAM_API_KEY` | Fresh, disk fork, same-ID memory-preserving resume |
 | exe.dev | None | `EXE_API_KEY` | Fresh, disk copy, same-ID resume |
+| Vercel | `vercel` | `VERCEL_TOKEN`, `VERCEL_TEAM_ID`, `VERCEL_PROJECT_ID` | Fresh, disk snapshot restore, same-name filesystem resume |
 
 This table describes **what this runner implements**, not every feature sold by a provider. An unsupported requested case is rejected before any API calls. We do not silently replace a memory fork with a disk copy.
 
@@ -56,6 +57,36 @@ The API transports the same commands as the SSH interface. This adapter uses HTT
 Command responses request NDJSON, accept blank keepalive lines, and require an exit-code record. Before a disk snapshot, the adapter runs `sync` in the source VM: pausing alone can leave recent writes in RAM, while the copy reads disk blocks.
 
 In prepared mode, the fresh baseline is also created with `cp` from a stopped tools-only VM. This is a prepared disk-base launch, not a measurement of registry-image `new`. The workload disk phase has a different source with saved app code and dependencies. The report retains this distinction.
+
+## Vercel
+
+Uses the native Python SDK with a project-scoped client. Supply an existing token,
+team and Sandbox-enabled project. The default image is `vercel/sandbox/universal`
+in `iad1`; four vCPUs provide 8 GiB RAM and the managed image has 64 GiB disk.
+
+Prepared mode saves the installed tools as a filesystem snapshot, then destroys
+the source sandbox. Each measured fresh sandbox starts from that tools snapshot.
+Commands use the exact current runtime session and wait through the SDK, so they
+cannot automatically wake a stopped sandbox. When a run requests `resume`, every
+sandbox in it is created with native filesystem persistence, including the fresh
+cohort; run `fresh` on its own to measure non-persistent creation. Resume stops
+the sandbox, confirms the saved filesystem snapshot, then calls the explicit
+resume API and requires the same name with a new runtime session. No RAM or
+running-process restoration is claimed, and no memory fork is offered: the
+documented SDK has no RAM snapshot operation.
+
+The controller submits each operation once. The SDK can retry transport failures,
+429s and 5xx responses up to twice; its native call time includes these waits.
+Cleanup records snapshots attached to run-owned names, destroys those names,
+and deletes or independently reconciles the owned snapshots, including the one
+saved by each resume stop. Snapshots may remain readable with status `deleted`;
+cleanup accepts that state or a 404 response.
+[Python SDK](https://vercel.com/docs/sandbox/sdk/python)
+
+The universal image is Ubuntu 26.04, which the shared Playwright 1.58.0 installer
+does not support. This adapter installs Playwright 1.61.0 instead. The prepared
+tools record stores the install script's hash, so runs on different installers
+stay distinguishable.
 
 ## Images and resource shapes
 

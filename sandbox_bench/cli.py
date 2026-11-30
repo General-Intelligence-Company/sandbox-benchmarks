@@ -30,13 +30,13 @@ concurrency = 5
 lifecycles = ["fresh"]
 cpus = 4
 memory_mb = 8192
-disk_mb = 20480
+disk_mb = {65536 if provider == "vercel" else 20480}
 ttl_seconds = 3600
 
 [provider_options]
 # Optional prepared tools image; cold bootstrap time is otherwise included.
 image = ""
-region = "us-was-1" # Blaxel region
+region = "{('iad1' if provider == 'vercel' else 'us-was-1')}" # Provider region
 machine_type = "default" # Boat machine type; confirm its shape for your org.
 modal_app = "sandbox-bench"
 
@@ -85,7 +85,7 @@ def configuration(path):
         "lifecycles": ["fresh"],
         "cpus": 4,
         "memory_mb": 8192,
-        "disk_mb": 20480,
+        "disk_mb": 65536 if raw.get("provider") == "vercel" else 20480,
         "ttl_seconds": 3600,
         **raw,
     }
@@ -141,7 +141,7 @@ def configuration(path):
     c.update(
         {
             "image": "",
-            "region": "us-was-1",
+            "region": "iad1" if c["provider"] == "vercel" else "us-was-1",
             "machine_type": "default",
             "modal_app": "sandbox-bench",
             **options,
@@ -175,7 +175,7 @@ def configuration(path):
 def doctor(c):
     spec = SPECS[c["provider"]]
     missing = [key for key in spec.env if not os.environ.get(key)]
-    module = {"beam": "beam"}.get(c["provider"], c["provider"])
+    module = {"beam": "beam", "vercel": "vercel.sandbox"}.get(c["provider"], c["provider"])
     installed = not spec.extra or importlib.util.find_spec(module) is not None
     capacity_cli = not c.get("customer_headroom") or shutil.which("tl") is not None
     return {
@@ -240,7 +240,7 @@ async def execute(args):
     if not checked["ok"]:
         raise ValueError(json.dumps(checked))
     if args.command != "cleanup":
-        distribution = {"beam": "beta9", "boat": "httpx", "exe": "httpx"}.get(
+        distribution = {"beam": "beta9", "boat": "httpx", "exe": "httpx", "vercel": "vercel-sandbox"}.get(
             c["provider"], c["provider"]
         )
         e.state["provider_sdk"] = {

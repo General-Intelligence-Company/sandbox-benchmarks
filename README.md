@@ -1,6 +1,6 @@
 # Sandbox benchmarks
 
-Pick a provider, supply your own credentials, and run the same scripted checks. The adapters cover **Tensorlake, Modal, Boat, Blaxel, Beam VMs and exe.dev**. Each run gets its own results and resource ledger.
+Pick a provider, supply your own credentials, and run the same scripted checks. The adapters cover **Tensorlake, Modal, Boat, Blaxel, Beam VMs, exe.dev and Vercel**. Each run gets its own results and resource ledger.
 
 This started as our Tensorlake benchmark. The [original controller and setup instructions](docs/tensorlake-reference.md) remain available for reproducing that protocol. The portable runner reuses its app, browser, S3 and saved-state workload. It does not rewrite historical results.
 
@@ -130,6 +130,7 @@ Run one config per provider with `count = 100` and `batch_size = 100`, and these
 | Beam VMs | `["fresh", "disk", "resume"]` | 64 | A workspace limit above 400 vCPUs. Ours was raised to 1,000 after 100 stopped the first attempt. |
 | exe.dev | `["fresh", "disk", "resume"]` | 8 | A key that allows `new`, `ls`, `ssh`, `cp`, `pause`, `resume` and `rm`. |
 | Boat | `["fresh", "resume"]`, then `["disk"]` as a second run | 3 | Enough start allowance. Ours was 420 active sandboxes and 42 starts per minute. |
+| Vercel | `["fresh"]`, `["disk"]` and `["fresh", "resume"]` as three runs | 5 | A Sandbox-enabled project. We set `disk_mb = 65536` to record the managed image's disk and `ttl_seconds = 2700`. |
 
 For example, the Tensorlake config:
 
@@ -243,7 +244,7 @@ Figure 3's three views are `terminal_ready_s` for `fresh`, `full_workflow_s` for
 ### What this harness does not produce
 
 - Figure 4, 20 sequential commands in each of 100 disk-snapshot sandboxes, ran with a separate script on October 23 for Tensorlake and Modal and November 2 for Boat. That script is not in this repository yet, and `suite = "commands"` is a smoke test, not that benchmark.
-- The Vercel row of the reliability table used a Vercel adapter that is not in this repository yet.
+- The Vercel resume row resumed 100 separate source sandboxes that ran the full workflow untimed, using a one-off change to this harness. `["fresh", "resume"]` measures the same resume from that run's own fresh cohort, which Vercel creates with filesystem persistence on.
 - The Blaxel resume row, a wake from automatic standby, used the change in [#10](https://github.com/General-Intelligence-Company/sandbox-benchmarks/pull/10), which is not merged yet. Until it is, the Blaxel adapter supports `fresh` and `memory` only.
 
 ## Read the results
@@ -332,7 +333,7 @@ Outputs can contain app files and environment-specific metadata. Review them bef
 ## Development
 
 ```sh
-pip install -e '.[test,tensorlake,modal,blaxel,beam]'
+pip install -e '.[test,tensorlake,modal,blaxel,beam,vercel]'
 pytest -q
 python3 check_source_integrity.py
 python3 controller/check_s3_read_retries.py
