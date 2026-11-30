@@ -4,7 +4,7 @@
   "fixture_commit": "a9f23fbc4ccddfd43d8a72e6b4ab5d369fd102a5",
   "files": {
     ".gitignore": "acf343401a6d551be9a42c298c265a578368a8a75a2fb4722d7493fd9b7c8a26",
-    "README.md": "d11dcb1db3f68037c15676e8be27eb078048c1a56cb65462c4b199e2d057c9ec",
+    "README.md": "688f2c22180a7832e62d5f902d60d3ba1a061f97c25760b69af8be833736e52a",
     "check_source_integrity.py": "46503125abc4c2fe92250f3126ec081a66545817098345b76ed5fa6684c216e7",
     "context/bench-resource-recorder.service": "589711be9ea8668603ba214daa162af7f66aa44d2206e743596d55451c55319c",
     "context/manifest.example.json": "1961bf042f785752aecf47d327c8f130a1222a1d0dc2c74438dd582f66d3cc29",
@@ -31,14 +31,14 @@
     "fixture/prepare_network_probe.example.py": "6b2e45c585f260bb9b04335c5fa27fd4b78e958551005e103832c9a9a357e19f",
     "image/build_benchmark_image.py": "862809f7e3f4821b60442995032b261cdf48e45442ef4fbc886a9afbb9073668",
     "image/build_tools_image.py": "62afb2fb783b3e06f9cd7b143d9e7995c8b54ec514432a38d9edb0c6654f7f3a",
-    "pyproject.toml": "ab6694f020423e770d13091586cfa1977c01ade0e40a70388fa95a93d5e569f3",
+    "pyproject.toml": "0f2501fb51872b42bea248e42a1233b4aea63e057c1e68dca5e53e961e26d5cd",
     "sandbox_bench/__init__.py": "7861300e148959da570cd348089880f4ddd32859b4f6b77db9441669de0ef5c3",
     "sandbox_bench/cli.py": "c6da38fde20b9fc9304547baf62eb8aa6391a3536368f575166136fc8372970c",
     "sandbox_bench/providers.py": "2b14c8cde3be76f3dbe8da0f896ca26cb68d7acd1c831862a5c787d1d19b9ddd",
     "sandbox_bench/runner.py": "02213dc42a1df5857e2d5f3d4ab4616945ece987d3951c39c0792111b324db18",
     "sandbox_bench/tools.py": "bb602c86344ebef8283fd172848746695da427fc02ba99ef9e2c139b4f32864b",
     "tests/test_portable_runner.py": "a7e838e44a45337441add68f68ce3a6fb61f6793c9ee1db2c55e57e0cc4558da",
-    "uv.lock": "713403edb0d895106f062d50d28d77201bd80ca81f0724da07e5dfa938cafd24",
+    "uv.lock": "9c175d1f8ba186f50f067cfc85fb122649e642a176fa0f90e15651b85cf8f61d",
     "sandbox_bench/activity.py": "599fadd58e64b47260150b4b9bdaca47752909d380bd316cf7ec71c62839ef32",
     "tests/test_activity.py": "e8c952613778c22fd989b23f5ded1ce4ae689c9b8ba2a861450fd316ccc747a2"
   }

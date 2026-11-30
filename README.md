@@ -116,7 +116,7 @@ memory_mb = 8192
 disk_mb = 20480
 ```
 
-We ran the SDK versions pinned in `pyproject.toml`. The Tensorlake N=1,000 run used commit `77901cc`; later commits on `main` change only documentation.
+We ran the SDK versions pinned in `pyproject.toml`, except for Beam: the published Beam runs used `beta9==0.1.291` and `beam-client==0.2.233`. The Tensorlake N=1,000 run used commit `77901cc`; later commits on `main` change only documentation.
 
 ### N=100: Figures 1 and 2 and the reliability table
 
