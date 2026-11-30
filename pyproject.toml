@@ -13,7 +13,7 @@ dependencies = ["httpx>=0.27,<1", "boto3>=1.35,<2"]
 tensorlake = ["tensorlake==0.5.158"]
 modal = ["modal==1.6.2"]
 blaxel = ["blaxel==0.4.19"]
-beam = ["beam-client==0.2.233", "beta9==0.1.291"]
+beam = ["beam-client==0.2.243", "beta9==0.1.302"]
 vercel = ["vercel-sandbox==1.1.0"]
 test = ["pytest>=8,<10", "pytest-asyncio>=0.24,<2"]
 
