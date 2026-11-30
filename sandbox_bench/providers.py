@@ -15,6 +15,8 @@ from urllib.parse import quote
 
 import httpx
 
+from .tools import INSTALL
+
 
 @dataclass(frozen=True)
 class ProviderSpec:
@@ -86,6 +88,7 @@ class Command:
 class Provider:
     """IDs and snapshot references are JSON values persisted in the ownership ledger."""
 
+    tools_install = INSTALL
     resume_memory = True
     native_tools_build = False
     release_snapshot_source = False
