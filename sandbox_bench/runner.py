@@ -24,7 +24,6 @@ import httpx
 
 from .activity import ClockAlignment, activity_category, score_activity
 from .providers import ProviderError
-from .tools import INSTALL
 
 
 class GuestFailure(RuntimeError):
@@ -554,7 +553,7 @@ class Runner:
         start = time.monotonic()
         # Package installation is part of cold workflow time, reported separately.
         # Users can supply a tools image; this check never silently treats it as warm.
-        script = INSTALL
+        script = self.p.tools_install
         await self.exec(sid, script, 1200)
         encoded = base64.b64encode(self.tools_archive()).decode()
         await self.exec(
@@ -625,7 +624,7 @@ class Runner:
                 self.e.save()
                 sid = await self.e.mutation(
                     "create",
-                    lambda: self.p.build_tools(name, INSTALL, self.tools_archive()),
+                    lambda: self.p.build_tools(name, self.p.tools_install, self.tools_archive()),
                     name=name,
                 )
             else:
@@ -672,6 +671,7 @@ class Runner:
                 if self.c["provider"] == "exe"
                 else "prepared base image",
                 "cold_install_in_measured_cases": False,
+                "install_sha256": hashlib.sha256(self.p.tools_install.encode()).hexdigest(),
             }
         except BaseException as exc:
             row.update(status="failed", error=str(exc))
