@@ -122,6 +122,15 @@ class Evidence:
                     state["snapshots"].append(
                         {**value["result"], "source_id": value["id"]}
                     )
+                elif (
+                    value["kind"] == "pause"
+                    and value["result"]
+                    and not any(
+                        ref["id"] == value["result"]["snapshot"]["id"]
+                        for ref in state["snapshots"]
+                    )
+                ):
+                    state["snapshots"].append(value["result"]["snapshot"])
             state["journal_sequence"] = update["sequence"]
         return state
 
@@ -1387,7 +1396,11 @@ class Runner:
                     if self.p.resume_memory
                     else None
                 )
-                await self.e.mutation("pause", lambda: self.p.pause(sid), id=sid)
+                paused = await self.e.mutation("pause", lambda: self.p.pause(sid), id=sid)
+                if paused:
+                    # Vercel saves the stopped filesystem as a snapshot cleanup must verify.
+                    # The journaled pause result restores it after an interruption.
+                    self.e.state["snapshots"].append(paused["snapshot"])
             return await self.trial(
                 "resume",
                 row["index"],
@@ -1511,6 +1524,7 @@ class Runner:
                 "boat": "Blocking command endpoint",
                 "blaxel": "Native wait_for_completion=True",
                 "exe": "Blocking NDJSON command response",
+                "vercel": "Native blocking command on the exact session; no automatic resume",
             }[self.c["provider"]],
         }
         self.e.save()

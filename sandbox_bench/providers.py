@@ -63,6 +63,12 @@ SPECS = {
         ("fresh", "disk", "resume"),
         "Uses HTTPS API. The token must permit new, ls, ssh, cp, pause, resume and rm. Disk copies and same-ID resume.",
     ),
+    "vercel": ProviderSpec(
+        ("VERCEL_TOKEN", "VERCEL_TEAM_ID", "VERCEL_PROJECT_ID"),
+        "vercel",
+        ("fresh", "disk", "resume"),
+        "Native Python SDK; filesystem snapshots and same-name filesystem resume. No RAM snapshot operation.",
+    ),
 }
 
 
@@ -1101,6 +1107,148 @@ class Beam(Provider):
             vm.close()
 
 
+class Vercel(Provider):
+    # Playwright 1.58.0 does not support the Ubuntu 26.04 universal image.
+    tools_install = INSTALL.replace("playwright==1.58.0", "playwright==1.61.0")
+    release_snapshot_source = True
+    resume_memory = False
+
+    def __init__(self, config):
+        super().__init__(config)
+        from vercel.sandbox import SandboxClient, SandboxCredentials, SandboxServiceOptions
+
+        async def credentials():
+            return SandboxCredentials(
+                token=os.environ["VERCEL_TOKEN"],
+                team_id=os.environ["VERCEL_TEAM_ID"],
+                project_id=os.environ["VERCEL_PROJECT_ID"],
+            )
+
+        self.client = SandboxClient.create(
+            options=SandboxServiceOptions(
+                credentials_factory=credentials,
+                request_timeout=timedelta(seconds=180),
+            )
+        )
+
+    async def create(self, name, ref=None):
+        from vercel.sandbox import SandboxResources, SnapshotSource
+
+        if self.config["memory_mb"] != self.config["cpus"] * 2048:
+            raise ValueError("Vercel allocates 2048 MiB RAM per vCPU")
+        ref = ref or self.config.get("prepared_ref")
+        box = await self.client.create_sandbox(
+            name=name,
+            image=None if ref else (self.config.get("image") or "vercel/sandbox/universal"),
+            source=SnapshotSource(snapshot_id=ref["id"]) if ref else None,
+            resources=SandboxResources(vcpus=self.config["cpus"]),
+            execution_time_limit=self.config["ttl_seconds"],
+            persistent="resume" in self.config["lifecycles"],
+            region=self.config["region"],
+            tags={"sandbox_bench": self.config["run_id"]},
+        )
+        self.handles[box.name] = box
+        return box.name
+
+    async def handle(self, sid):
+        if sid not in self.handles:
+            self.handles[sid] = await self.client.get_sandbox(name=sid)
+        return self.handles[sid]
+
+    async def exec(self, sid, command, timeout=180):
+        box = await self.handle(sid)
+        # Exact-session calls cannot silently resume a stopped sandbox.
+        runtime = box.current_session
+        if runtime is None:
+            raise ProviderError("Vercel sandbox has no running session", terminal=True)
+        result = await runtime.run_command(
+            "bash", ["-lc", command], sudo=True,
+            capture_output=True, kill_after=timeout,
+        )
+        return Command(
+            result.stdout.decode("utf-8", errors="replace"),
+            result.stderr.decode("utf-8", errors="replace"),
+            result.returncode,
+            {"mode": "native blocking command", "session_id": runtime.id},
+        )
+
+    async def inventory(self):
+        from vercel.sandbox import SandboxQueryByName
+
+        return [
+            {"id": box.name, "name": box.name, "status": str(box.status)}
+            async for box in self.client.query_sandboxes(
+                query=SandboxQueryByName(name_prefix="sb-" + self.config["run_id"])
+            )
+        ]
+
+    async def absent(self, sid):
+        from vercel.sandbox import SandboxApiError
+
+        try:
+            await self.client.get_sandbox(name=sid)
+            return False
+        except SandboxApiError as exc:
+            if exc.status_code == 404:
+                return True
+            raise
+
+    async def delete(self, sid):
+        box = await self.handle(sid)
+        snapshots = [s.id for s in await box.list_snapshots()]
+        await box.destroy(delete_orphan_snapshots=True)
+        return {"snapshot_ids": snapshots}
+
+    async def pause(self, sid):
+        from vercel.sandbox import SandboxStatus
+
+        box = await self.handle(sid)
+        session_id = box.current_session_id
+        await box.stop()
+        box = await self.client.get_sandbox(name=sid)
+        self.handles[sid] = box
+        if box.status != SandboxStatus.STOPPED or not box.current_snapshot_id:
+            raise ProviderError("Vercel stop did not confirm a saved filesystem snapshot")
+        snapshot = await self.client.get_snapshot(snapshot_id=box.current_snapshot_id)
+        if snapshot.status != "created":
+            raise ProviderError("Vercel stop snapshot is not ready: " + str(snapshot.status))
+        return {"session_id": session_id, "snapshot": {
+            "id": snapshot.id, "kind": "disk", "source_id": sid, "role": "resume"
+        }}
+
+    async def resume(self, sid):
+        previous = (await self.handle(sid)).current_session_id
+        box = await self.client.resume_sandbox(name=sid)
+        self.handles[box.name] = box
+        if box.name != sid or box.current_session_id == previous:
+            raise ProviderError("Vercel resume did not return a new session for the same sandbox")
+        return box.name
+
+    async def snapshot(self, sid, kind, name):
+        if kind != "disk":
+            raise ValueError("Vercel adapter supports filesystem snapshots only")
+        snap = await (await self.handle(sid)).snapshot(expiration=86400)
+        return {"id": snap.id, "kind": "disk"}
+
+    async def delete_snapshot(self, ref):
+        await (await self.client.get_snapshot(snapshot_id=ref["id"])).delete()
+
+    async def snapshot_absent(self, ref):
+        from vercel.sandbox import SandboxApiError
+
+        try:
+            snapshot = await self.client.get_snapshot(snapshot_id=ref["id"])
+            # Deleted snapshots remain readable as tombstones in Vercel's API.
+            return snapshot.status == "deleted"
+        except SandboxApiError as exc:
+            if exc.status_code == 404:
+                return True
+            raise
+
+    async def close(self):
+        await self.client.aclose()
+
+
 PROVIDERS = {
     "tensorlake": Tensorlake,
     "modal": Modal,
@@ -1108,4 +1256,5 @@ PROVIDERS = {
     "blaxel": Blaxel,
     "beam": Beam,
     "exe": Exe,
+    "vercel": Vercel,
 }
